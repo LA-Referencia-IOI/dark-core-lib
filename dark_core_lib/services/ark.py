@@ -303,14 +303,18 @@ class ARKService:
                 continue
 
             signed_items = []
+            window_gas_price = None
             for operation in window:
                 try:
                     contract_func = self._contract_func_for_operation(operation)
+                    # All transactions in this window are signed before any are sent.
+                    if window_gas_price is None:
+                        window_gas_price = self.w3.eth.gas_price
                     tx_payload = {
                         "from": account.address,
                         "nonce": nonce,
                         "gas": self.config.default_gas_limit,
-                        "gasPrice": self.w3.eth.gas_price,
+                        "gasPrice": window_gas_price,
                     }
                     chain_id = getattr(self.config, "chain_id", None)
                     if chain_id is not None:

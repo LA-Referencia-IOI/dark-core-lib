@@ -247,6 +247,29 @@ def test_publish_operations_uses_pending_wallet_nonce_and_sequential_nonces():
     assert len(eth.sent_raw) == 2
 
 
+def test_publish_operations_reads_one_gas_price_per_window(monkeypatch):
+    service, eth = _build_pipeline_service(receipts=[{"status": 1}] * 51)
+    prices = iter([7, 9])
+    monkeypatch.setattr(type(eth), "gas_price", property(lambda _: next(prices)), raising=False)
+    results = service.publish_operations("auth-uuid", [_operation(str(i)) for i in range(51)], pipeline_size=50)
+
+    assert all(result.status == "confirmed" for result in results)
+    assert [payload["gasPrice"] for payload in eth.signed_payloads] == [7] * 50 + [9]
+
+
+def test_gas_price_failure_stops_before_signing_or_sending(monkeypatch):
+    service, eth = _build_pipeline_service()
+
+    def unavailable(_):
+        raise TimeoutError("price unavailable")
+
+    monkeypatch.setattr(type(eth), "gas_price", property(unavailable), raising=False)
+    results = service.publish_operations("auth-uuid", [_operation(str(i)) for i in range(3)], pipeline_size=2)
+    assert [r.status for r in results] == ["send_failed", "not_sent", "not_sent"]
+    assert not eth.signed_payloads
+    assert not eth.sent_raw
+
+
 def test_publish_operations_classifies_reverted_receipt():
     service, _eth = _build_pipeline_service(
         receipts=[{"status": 0, "gasUsed": 999, "blockNumber": 22}]
