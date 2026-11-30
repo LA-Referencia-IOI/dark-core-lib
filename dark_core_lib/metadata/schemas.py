@@ -61,8 +61,8 @@ class Level1Metadata(BaseModel):
             raise ValueError(str(exc)) from exc
 
     title: str = Field(..., description="Resource title")
-    authors: list[str] = Field(..., min_length=1, description="List of author names")
-    year: int = Field(..., description="Publication year")
+    authors: Optional[list[str]] = Field(None, min_length=1, description="List of author names")
+    year: Optional[int] = Field(None, description="Publication year")
 
     publisher: Optional[str] = Field(None)
     resource_type: Optional[str] = Field(None)
