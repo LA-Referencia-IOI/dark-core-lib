@@ -3,8 +3,10 @@
 from unittest.mock import Mock
 
 import httpx
+import pytest
 
 from dark_core_lib.metadata import StoreApiMetadataStorage
+from dark_core_lib.metadata.storage.exceptions import StorageError
 
 
 def _response(method: str, url: str, status_code: int, payload=None) -> httpx.Response:
@@ -66,6 +68,17 @@ def test_missing_status_is_zero_copy_and_not_purgeable():
     assert status.total_replicas == 0
     assert status.status == "unpinned"
     storage.close()
+
+
+def test_store_failure_preserves_http_status_for_retry_decisions():
+    storage = StoreApiMetadataStorage("http://store-api:8003")
+    storage.client.close()
+    storage.client = Mock()
+    storage.client.post.return_value = _response("POST", "http://store-api:8003/v1/store", 503, {"detail": "busy"})
+    with pytest.raises(StorageError) as error:
+        storage.store_document(b"data", "text/plain")
+    assert isinstance(error.value.__cause__, httpx.HTTPStatusError)
+    assert error.value.__cause__.response.status_code == 503
 
 
 def test_replication_status_accepts_rfc3339_utc_z_suffix():

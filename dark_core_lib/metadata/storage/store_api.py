@@ -63,7 +63,8 @@ class StoreApiMetadataStorage(MetadataStorage):
 
         if response.status_code != 200:
             detail = _extract_error_detail(response)
-            raise StorageError(f"Store API store failed ({response.status_code}): {detail}")
+            cause = httpx.HTTPStatusError(detail, request=response.request, response=response)
+            raise StorageError(f"Store API store failed ({response.status_code}): {detail}") from cause
 
         try:
             payload = response.json()
