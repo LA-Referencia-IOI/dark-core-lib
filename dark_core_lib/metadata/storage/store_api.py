@@ -165,11 +165,18 @@ class StoreApiMetadataStorage(MetadataStorage):
         )
 
     def get_replication_statuses(self, cids: list[str]) -> dict[str, ReplicationStatus]:
+        return self.get_scoped_statuses(cids, first_copy_cids=[])
+
+    def get_scoped_statuses(self, cids: list[str], *, first_copy_cids: list[str]) -> dict[str, ReplicationStatus]:
+        """Only the named CIDs may return a lower bound of one confirmed copy."""
         unique_cids = list(dict.fromkeys(cid for cid in cids if cid))
         if not unique_cids:
             return {}
+        payload = {"cids": unique_cids}
+        if first_copy_cids:
+            payload["first_copy_cids"] = first_copy_cids
         try:
-            response = self.client.post(f"{self.base_url}/v1/status/batch", json={"cids": unique_cids})
+            response = self.client.post(f"{self.base_url}/v1/status/batch", json=payload)
         except httpx.RequestError as exc:
             raise StorageError(f"Store API batch status request failed: {exc}") from exc
         if response.status_code != 200:

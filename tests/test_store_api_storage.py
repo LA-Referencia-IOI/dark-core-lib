@@ -106,3 +106,14 @@ def test_replication_status_accepts_rfc3339_utc_z_suffix():
     assert status.checked_at is not None
     assert status.checked_at.utcoffset().total_seconds() == 0
     storage.close()
+
+
+def test_scoped_batch_marks_only_the_requested_first_copies():
+    storage = StoreApiMetadataStorage("http://store")
+    storage.client.close()
+    storage.client = Mock()
+    storage.client.post.return_value = _response("POST", "http://store/v1/status/batch", 200, {"statuses": []})
+    storage.get_scoped_statuses(["a", "b"], first_copy_cids=["a"])
+    assert storage.client.post.call_args.kwargs["json"] == {"cids": ["a", "b"], "first_copy_cids": ["a"]}
+    storage.get_replication_statuses(["a", "b"])
+    assert storage.client.post.call_args.kwargs["json"] == {"cids": ["a", "b"]}
